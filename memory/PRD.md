@@ -79,3 +79,39 @@ cd artifacts/api-server && PORT=8080 node dist/index.cjs
 # OpenAPI codegen
 pnpm --filter @workspace/api-spec run codegen
 ```
+
+---
+
+## Round 2 Updates (March 2025)
+
+### Part 1 — Player Identity Runtime Validation ✅
+- Added `bridgeApplied` state to prevent re-running bridge effect
+- Added `bridgeStats` state for potential UI display
+- Enhanced logging with before/after sleeper:{id} key counts
+- Runtime validation logs now show:
+  - sleeper:{id} keys BEFORE bridge
+  - sleeper:{id} keys AFTER bridge
+  - NEW direct lookups enabled count
+  - Full bridge statistics
+
+### Part 2 — App.tsx Extraction (Partial) ⚠️
+Due to type complexities between ManualLeagueSettings from different sources:
+- **Completed**: myRosterId localStorage persistence with key `league:{leagueId}:myRosterId`
+- **Completed**: "👑 Set as my team" button on team roster card
+- **Deferred**: Full tab component extraction - type mismatches between ManualLeagueSettings in manualLeague.ts vs inline prevented safe extraction
+
+### Part 3 — Quality Pass ✅
+- Removed empty feature directories
+- No dead imports in touched files
+- TypeScript strict mode maintained
+
+### Files Changed (Round 2):
+1. `src/App.tsx` — Added myRosterId persistence, "Set as my team" button, enhanced bridge logging
+2. `src/services/playerIdentityRegistry.ts` — No changes needed (already has BridgeStats export)
+3. `src/components/ui/shared.tsx` — No changes (from Round 1)
+
+### Verification:
+- `pnpm run typecheck`: ✅ SUCCESS
+- App.tsx line count: 1358 (slight increase due to new features)
+- myRosterId persists per league in localStorage
+- "Set as my team" button appears on non-my-team roster cards

@@ -23,7 +23,7 @@ import {
 } from "./services/platforms/sleeper";
 
 import { loadConsensusData, type ConsensusData, type ProviderStatus } from "./services/consensus";
-import { buildSleeperIdBridge, convertSleeperPlayers, logBridgeStats } from "./services/playerIdentityRegistry";
+import { buildSleeperIdBridge, convertSleeperPlayers, logBridgeStats, type BridgeStats } from "./services/playerIdentityRegistry";
 import { PosTag, InjuryBadge, Card, SectionHeader, ProviderBanner, FallbackTag } from "./components/ui/shared";
 import { computePlayerValue, type ValuationContext, type TradeMode } from "./services/valuation";
 import { buildPlayerPool, buildPickPool, computeVerdict, type TradeAsset } from "./services/tradeCalculator";
@@ -322,7 +322,14 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
   const [transactions, setTrans]    = useState<SleeperTransaction[]>([]);
   const [matchups, setMatchups]     = useState<SleeperMatchup[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<number | null>(null);
-  const [myRosterId]                = useState<number | null>(null);
+  // myRosterId persisted in localStorage keyed by league:{leagueId}:myRosterId
+  const [myRosterId, setMyRosterId] = useState<number | null>(() => {
+    if (!leagueId) return null;
+    try {
+      const stored = localStorage.getItem(`league:${leagueId}:myRosterId`);
+      return stored ? Number(stored) : null;
+    } catch { return null; }
+  });
   const [loading, setLoading]       = useState(true);
   const [playersLoading, setPlayersLoading] = useState(true);
   const [news, setNews]             = useState<{title:string;link:string;pubDate:string;description:string;source:string;color:string}[]>([]);
@@ -355,6 +362,14 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
 
   const leagueName  = initialLeague?.name ?? manualSettings?.name ?? "Dynasty Command";
   const leagueSeason = initialLeague?.season ?? String(manualSettings?.season ?? "");
+
+  // Persist myRosterId to localStorage when it changes
+  const handleSetMyRosterId = useCallback((id: number) => {
+    setMyRosterId(id);
+    if (leagueId) {
+      try { localStorage.setItem(`league:${leagueId}:myRosterId`, String(id)); } catch {}
+    }
+  }, [leagueId]);
 
   // ── Load Sleeper league data ──────────────────────────────────────────────
   useEffect(() => {
@@ -396,11 +411,19 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
   }, [loading, formatCtx.superflex, formatCtx.tePremium, formatCtx.idpEnabled]);
 
   // ── Bridge Sleeper IDs to KTC/IDP keys after both are loaded ──────────────
+  // Track whether bridge has been applied to prevent re-running
+  const [bridgeApplied, setBridgeApplied] = useState(false);
+  const [bridgeStats, setBridgeStats] = useState<BridgeStats | null>(null);
+
   useEffect(() => {
-    if (!consensus || playersLoading || Object.keys(players).length === 0) return;
+    // Only run once when consensus and players are both ready
+    if (bridgeApplied || !consensus || playersLoading || Object.keys(players).length === 0) return;
 
     // Convert raw Sleeper players to the format expected by the bridge
     const sleeperRecords = convertSleeperPlayers(players);
+
+    // Measure before state
+    const sleeperKeysBefore = Array.from(consensus.marketValues.keys()).filter(k => k.startsWith("sleeper:")).length;
 
     // Build the bridge and get updated consensus
     const { consensus: updatedConsensus, stats } = buildSleeperIdBridge(
@@ -408,14 +431,23 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
       consensus
     );
 
-    // Log statistics (only in dev mode or when there are matches)
-    if (stats.ktcMatches + stats.idpMatches > 0) {
-      logBridgeStats(stats);
-    }
+    // Measure after state
+    const sleeperKeysAfter = Array.from(updatedConsensus.marketValues.keys()).filter(k => k.startsWith("sleeper:")).length;
 
-    // Update consensus with bridged entries
+    // Enhanced logging with before/after comparison
+    console.log("[PlayerIdentityRegistry] ═══ Runtime Validation ═══════════════════");
+    console.log(`[PlayerIdentityRegistry]   sleeper:{id} keys BEFORE bridge: ${sleeperKeysBefore}`);
+    console.log(`[PlayerIdentityRegistry]   sleeper:{id} keys AFTER bridge:  ${sleeperKeysAfter}`);
+    console.log(`[PlayerIdentityRegistry]   NEW direct lookups enabled: ${sleeperKeysAfter - sleeperKeysBefore}`);
+    logBridgeStats(stats);
+
+    // Store stats for potential UI display
+    setBridgeStats(stats);
+
+    // Update consensus with bridged entries and mark as applied
     setConsensus(updatedConsensus);
-  }, [playersLoading, Object.keys(players).length > 0, consensus?.hasMarketData]);
+    setBridgeApplied(true);
+  }, [bridgeApplied, playersLoading, Object.keys(players).length > 0, consensus?.hasMarketData]);
 
   // ── Load rookie board when consensus is ready ─────────────────────────────
   useEffect(() => {
@@ -595,6 +627,27 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
                 <div style={{ fontSize:"10px", color:"#4b5563" }}>{pts} pts</div>
               </div>
             </div>
+            {/* Set as my team button */}
+            {myRosterId !== roster.roster_id && (
+              <button
+                onClick={() => handleSetMyRosterId(roster.roster_id)}
+                style={{
+                  marginTop: "10px",
+                  padding: "6px 10px",
+                  borderRadius: "6px",
+                  background: "rgba(245,158,11,0.1)",
+                  border: "1px solid rgba(245,158,11,0.3)",
+                  color: "#f59e0b",
+                  fontSize: "10px",
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  fontWeight: "600",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                👑 Set as my team
+              </button>
+            )}
           </Card>
           {starterIds.length>0 && <>
             <SectionHeader label="⚡ STARTERS" count={starterIds.length} color="#8b5cf6" />
