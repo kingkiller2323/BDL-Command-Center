@@ -3,13 +3,18 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for BDL Command Center backend
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+    description: Health check endpoints
+  - name: ktc
+    description: KTC (KeepTradeCut) dynasty player values
+  - name: idp
+    description: IDP (Individual Defensive Player) rankings
+
 paths:
   /healthz:
     get:
@@ -24,6 +29,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /ktc-values:
+    get:
+      operationId: getKtcValues
+      tags: [ktc]
+      summary: Get KTC player values
+      description: |
+        Returns KTC dynasty player values with stale-while-revalidate semantics.
+        - Fresh cache: return immediately, stale=false
+        - Stale cache: return immediately, stale=true, background refresh triggered
+        - No cache: blocking scrape, then return
+      responses:
+        "200":
+          description: KTC player values returned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KtcValuesResponse"
+        "503":
+          description: KTC data not yet available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KtcValuesResponse"
+
+  /ktc-coverage:
+    get:
+      operationId: getKtcCoverage
+      tags: [ktc]
+      summary: KTC coverage report (debug)
+      description: |
+        Cross-references Sleeper player database against KTC data.
+        Returns coverage statistics by position and sample matches.
+      responses:
+        "200":
+          description: Coverage report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KtcCoverageResponse"
+        "503":
+          description: Failed to fetch Sleeper player data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /idp-rankings:
+    get:
+      operationId: getIdpRankings
+      tags: [idp]
+      summary: Get IDP player rankings
+      description: Returns IDP dynasty player rankings from the seed file.
+      responses:
+        "200":
+          description: IDP rankings returned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdpRankingsResponse"
+        "500":
+          description: Failed to load IDP rankings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdpRankingsResponse"
+
+  /idp-coverage:
+    get:
+      operationId: getIdpCoverage
+      tags: [idp]
+      summary: IDP coverage report (debug)
+      description: |
+        Cross-references Sleeper player database against IDP seed data.
+        Returns coverage statistics by position (DL/LB/DB) and sample matches.
+      responses:
+        "200":
+          description: IDP coverage report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdpCoverageResponse"
+        "503":
+          description: Failed to fetch Sleeper player data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +128,283 @@ components:
       required:
         - status
 
+    # KTC Schemas
+    KtcPlayer:
+      type: object
+      properties:
+        playerName:
+          type: string
+        position:
+          type: string
+        team:
+          type: string
+        age:
+          type: integer
+        value:
+          type: integer
+          description: 1QB dynasty value
+        sfValue:
+          type: integer
+          description: Superflex dynasty value
+      required:
+        - playerName
+        - position
+        - team
+        - age
+        - value
+        - sfValue
+
+    KtcMeta:
+      type: object
+      properties:
+        lastUpdated:
+          type: string
+          format: date-time
+          nullable: true
+        stale:
+          type: boolean
+        refreshing:
+          type: boolean
+      required:
+        - lastUpdated
+        - stale
+        - refreshing
+
+    KtcValuesResponse:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/KtcPlayer"
+        meta:
+          $ref: "#/components/schemas/KtcMeta"
+        error:
+          type: string
+      required:
+        - players
+        - meta
+
+    PositionStat:
+      type: object
+      properties:
+        pos:
+          type: string
+        matched:
+          type: integer
+        fallback:
+          type: integer
+        total:
+          type: integer
+        rate:
+          type: string
+        note:
+          type: string
+      required:
+        - pos
+        - matched
+        - fallback
+        - total
+        - rate
+
+    MatchedSample:
+      type: object
+      properties:
+        name:
+          type: string
+        pos:
+          type: string
+        team:
+          type: string
+        age:
+          type: integer
+        key:
+          type: string
+        ktcVal:
+          type: integer
+      required:
+        - name
+        - pos
+        - team
+        - age
+        - key
+
+    KtcCoverageResponse:
+      type: object
+      properties:
+        ktcScraped:
+          type: integer
+        ktcMapKeys:
+          type: integer
+        sleeperPool:
+          type: integer
+        totalMatched:
+          type: integer
+        totalFallback:
+          type: integer
+        matchRate:
+          type: string
+        byPosition:
+          type: array
+          items:
+            $ref: "#/components/schemas/PositionStat"
+        sampleMatched:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchedSample"
+        sampleFallback:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchedSample"
+      required:
+        - ktcScraped
+        - ktcMapKeys
+        - sleeperPool
+        - totalMatched
+        - totalFallback
+        - matchRate
+        - byPosition
+        - sampleMatched
+        - sampleFallback
+
+    # IDP Schemas
+    IdpPlayer:
+      type: object
+      properties:
+        playerName:
+          type: string
+        position:
+          type: string
+          enum: [DL, LB, DB]
+        team:
+          type: string
+        age:
+          type: integer
+        value:
+          type: integer
+          description: Dynasty value (0-10000 scale)
+      required:
+        - playerName
+        - position
+        - team
+        - age
+        - value
+
+    IdpMeta:
+      type: object
+      properties:
+        source:
+          type: string
+        count:
+          type: integer
+        lastLoaded:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - source
+        - count
+        - lastLoaded
+
+    IdpRankingsResponse:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdpPlayer"
+        meta:
+          $ref: "#/components/schemas/IdpMeta"
+        error:
+          type: string
+      required:
+        - players
+        - meta
+
+    IdpPositionStat:
+      type: object
+      properties:
+        pos:
+          type: string
+        matched:
+          type: integer
+        fallback:
+          type: integer
+        total:
+          type: integer
+        rate:
+          type: string
+      required:
+        - pos
+        - matched
+        - fallback
+        - total
+        - rate
+
+    IdpMatchedSample:
+      type: object
+      properties:
+        name:
+          type: string
+        pos:
+          type: string
+        team:
+          type: string
+        age:
+          type: integer
+        key:
+          type: string
+        seedVal:
+          type: integer
+      required:
+        - name
+        - pos
+        - team
+        - age
+        - key
+
+    IdpCoverageResponse:
+      type: object
+      properties:
+        idpSeedPlayers:
+          type: integer
+        idpMapKeys:
+          type: integer
+        sleeperIdpPool:
+          type: integer
+        totalMatched:
+          type: integer
+        totalFallback:
+          type: integer
+        matchRate:
+          type: string
+        byPosition:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdpPositionStat"
+        sampleMatched:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdpMatchedSample"
+        sampleFallback:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdpMatchedSample"
+      required:
+        - idpSeedPlayers
+        - idpMapKeys
+        - sleeperIdpPool
+        - totalMatched
+        - totalFallback
+        - matchRate
+        - byPosition
+        - sampleMatched
+        - sampleFallback
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

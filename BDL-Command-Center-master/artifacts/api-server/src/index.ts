@@ -14,6 +14,8 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+console.log(`[Server] PORT=${port} confirmed from environment`);
+
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });

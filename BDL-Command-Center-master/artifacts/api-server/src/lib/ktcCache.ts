@@ -15,12 +15,11 @@
  */
 
 import { existsSync, statSync } from "fs";
-import path                     from "path";
-import { fileURLToPath }        from "url";
 import { runKtcScrape, readKtcValues, type KtcPlayer } from "./ktcScraper.js";
+import { getKtcValuesPath } from "./paths.js";
 
-const __dirname  = path.dirname(fileURLToPath(import.meta.url));
-const OUT_FILE   = path.resolve(__dirname, "../../data/ktc_values.json");
+// Use centralized path resolution (safe for both ESM dev and CJS production)
+const OUT_FILE   = getKtcValuesPath();
 const FRESH_MS   = 6 * 60 * 60 * 1000; // 6 hours
 
 // ─── Module-level state ──────────────────────────────────────────────────────

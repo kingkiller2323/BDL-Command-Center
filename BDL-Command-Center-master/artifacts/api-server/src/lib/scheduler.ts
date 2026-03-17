@@ -10,6 +10,7 @@
 import cron                  from "node-cron";
 import { initCacheTimestamp, scrapeWithLock, cacheExists } from "./ktcCache.js";
 import { readKtcValues }     from "./ktcScraper.js";
+import { logDataPaths }      from "./paths.js";
 
 async function runCoverageReport(): Promise<void> {
   try {
@@ -24,6 +25,9 @@ async function runCoverageReport(): Promise<void> {
 }
 
 export async function startScheduler(): Promise<void> {
+  // Log resolved data paths at startup
+  logDataPaths();
+
   // Seed the in-memory timestamp from disk
   initCacheTimestamp();
 

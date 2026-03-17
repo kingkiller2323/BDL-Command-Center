@@ -15,11 +15,10 @@
 
 import { readFile }       from "fs/promises";
 import { existsSync }     from "fs";
-import path               from "path";
-import { fileURLToPath }  from "url";
+import { getIdpSeedPath } from "./paths.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SEED_FILE = path.resolve(__dirname, "../../data/idp_seed.json");
+// Use centralized path resolution (safe for both ESM dev and CJS production)
+const SEED_FILE = getIdpSeedPath();
 
 export interface IdpPlayer {
   playerName: string;

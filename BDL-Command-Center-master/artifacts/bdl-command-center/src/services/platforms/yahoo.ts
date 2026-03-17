@@ -28,7 +28,7 @@ const NOT_IMPLEMENTED = () =>
 export class YahooAdapter implements PlatformAdapter {
   readonly platformId  = "yahoo";
   readonly displayName = "Yahoo Fantasy";
-  readonly status      = "scaffolded" as const;
+  readonly status      = "planned" as const;
 
   getAccessMode()              { return "oauth" as const; }
   canFetchPubliclyByLeagueId() { return false; }

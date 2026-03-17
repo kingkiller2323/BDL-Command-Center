@@ -17,13 +17,11 @@
 
 import { writeFile, rename, readFile } from "fs/promises";
 import { existsSync }                   from "fs";
-import path                             from "path";
-import { fileURLToPath }                from "url";
+import { getKtcValuesPath, getKtcTempPath } from "./paths.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR  = path.resolve(__dirname, "../../data");
-const OUT_FILE  = path.join(DATA_DIR, "ktc_values.json");
-const TMP_FILE  = path.join(DATA_DIR, "ktc_values.tmp.json");
+// Use centralized path resolution (safe for both ESM dev and CJS production)
+const OUT_FILE  = getKtcValuesPath();
+const TMP_FILE  = getKtcTempPath();
 
 export interface KtcPlayer {
   playerName: string;

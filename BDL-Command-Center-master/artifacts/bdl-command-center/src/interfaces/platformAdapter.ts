@@ -23,8 +23,8 @@ export interface PlatformAdapter {
   /** Human-readable name */
   readonly displayName: string;
 
-  /** Whether this adapter is fully implemented, scaffolded, or unsupported */
-  readonly status: "working" | "scaffolded" | "unsupported";
+  /** Whether this adapter is fully implemented, planned, scaffolded, or unsupported */
+  readonly status: "working" | "planned" | "scaffolded" | "unsupported";
 
   /** How the user grants access */
   getAccessMode(): AccessMode;
@@ -87,7 +87,7 @@ export interface PlatformDescriptor {
   platformId:   string;
   displayName:  string;
   icon:         string;
-  status:       "working" | "scaffolded" | "unsupported";
+  status:       "working" | "planned" | "scaffolded" | "unsupported";
   accessMode:   AccessMode;
   description:  string;
 }

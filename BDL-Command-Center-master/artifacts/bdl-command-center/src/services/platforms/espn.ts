@@ -30,7 +30,7 @@ export interface EspnSessionCredentials {
 export class EspnAdapter implements PlatformAdapter {
   readonly platformId  = "espn";
   readonly displayName = "ESPN Fantasy";
-  readonly status      = "scaffolded" as const;
+  readonly status      = "planned" as const;
 
   private creds?: EspnSessionCredentials;
 
