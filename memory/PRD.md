@@ -115,3 +115,48 @@ Due to type complexities between ManualLeagueSettings from different sources:
 - App.tsx line count: 1358 (slight increase due to new features)
 - myRosterId persists per league in localStorage
 - "Set as my team" button appears on non-my-team roster cards
+
+---
+
+## Round 3 Updates (March 2025)
+
+### Part 1 — ManualLeagueSettings Type Unification ✅
+**Before**: Type was aliased, appeared in 3 files:
+- `src/services/platforms/manual.ts` — canonical `ManualLeagueForm` definition
+- `src/services/manualLeague.ts` — re-export shim (`ManualLeagueForm as ManualLeagueSettings`)
+- `src/App.tsx` — imports from manualLeague.ts
+
+**Result**: Types were ALREADY unified via re-export. The Round 2 failure was due to incorrect import paths in extracted components, not type mismatch.
+
+**Single source of truth**: `src/services/platforms/manual.ts` (ManualLeagueForm)
+**App-facing alias**: `src/services/manualLeague.ts` (ManualLeagueSettings)
+
+### Part 2 — Real App.tsx Extraction ✅
+
+**App.tsx line count**: 1358 → 941 (417 lines extracted, 30% reduction)
+
+**Extracted components**:
+1. `src/features/manual-league/ManualSetupScreen.tsx` — Manual league setup form
+2. `src/features/league-import/LeagueEntryScreen.tsx` — League entry/selection screen
+3. `src/features/roster/RosterTab.tsx` — Team roster display
+4. `src/features/standings/StandingsTab.tsx` — League standings display
+
+**Implementation approach**:
+- Extracted components receive all dependencies via typed props
+- Wrapper functions in LeagueApp wire props from local state
+- No behavior changes, visual output identical
+- State ownership remains in LeagueApp
+
+**Deferred** (remaining tabs):
+- TradeCalcTab, FreeAgencyTab, NewsTab, DraftBoardTab, MatchupsTab, TransactionsTab
+- Reason: These can be extracted using the same pattern but are lower priority
+
+### Part 3 — Quality Pass ✅
+- Fixed import paths (`../../services/platforms/sleeper` instead of `../../services/sleeper`)
+- Added explicit type annotations for array methods
+- No dead imports in touched files
+- No new dependencies added
+
+### Verification:
+- `pnpm run typecheck`: ✅ SUCCESS
+- All tabs render correctly via wrapper functions

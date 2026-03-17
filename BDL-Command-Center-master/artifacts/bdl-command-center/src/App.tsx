@@ -29,6 +29,9 @@ import { computePlayerValue, type ValuationContext, type TradeMode } from "./ser
 import { buildPlayerPool, buildPickPool, computeVerdict, type TradeAsset } from "./services/tradeCalculator";
 import { loadRookieBoard, filterRookieBoard, type RookieBoard } from "./services/rookies";
 import { defaultManualSettings, manualSettingsToFormatContext, type ManualLeagueSettings } from "./services/manualLeague";
+import LeagueEntryScreen from "./features/league-import/LeagueEntryScreen";
+import RosterTab from "./features/roster/RosterTab";
+import StandingsTab from "./features/standings/StandingsTab";
 import { CURRENT_ROOKIE_CLASS } from "./config/dataSources";
 import { POS_COLORS, TIER_LABELS, valueTier } from "./utils/positions";
 
@@ -40,270 +43,6 @@ const NEWS_FEEDS = [
   { name:"Yahoo Sports",url:"https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fsports.yahoo.com%2Fnfl%2Frss.xml",                     color:"#8b5cf6" },
   { name:"NFL.com",     url:"https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fwww.nfl.com%2Frss%2Frsslanding%3FsearchString%3Dnews", color:"#3b82f6" },
 ];
-
-// ── Manual league setup screen ─────────────────────────────────────────────────
-
-function ManualSetupScreen({ onLoad }: { onLoad: (settings: ManualLeagueSettings) => void }) {
-  const [s, setS] = useState<ManualLeagueSettings>(defaultManualSettings());
-
-  const set = (patch: Partial<ManualLeagueSettings>) => setS(prev => ({ ...prev, ...patch }));
-
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
-      padding:"9px 0", borderBottom:"1px solid rgba(255,255,255,0.04)" }}>
-      <span style={{ fontSize:"12px", color:"#94a3b8" }}>{label}</span>
-      {children}
-    </div>
-  );
-
-  const Tog = ({ on, toggle }: { on: boolean; toggle: () => void }) => (
-    <button onClick={toggle} style={{
-      width:"40px", height:"22px", borderRadius:"11px", border:"none", cursor:"pointer",
-      background: on ? "#8b5cf6" : "rgba(255,255,255,0.08)",
-      position:"relative", transition:"background 0.2s"
-    }}>
-      <span style={{ position:"absolute", top:"3px", left: on?"19px":"3px",
-        width:"16px", height:"16px", borderRadius:"50%", background:"#fff",
-        transition:"left 0.2s", display:"block" }} />
-    </button>
-  );
-
-  const Num = ({ val, onChange, min=1, max=32 }: { val:number; onChange:(n:number)=>void; min?:number; max?:number }) => (
-    <div style={{ display:"flex", alignItems:"center", gap:"6px" }}>
-      <button onClick={() => onChange(Math.max(min, val-1))} style={{ width:"24px", height:"24px",
-        borderRadius:"4px", border:"1px solid rgba(255,255,255,0.1)", background:"rgba(255,255,255,0.05)",
-        color:"#94a3b8", cursor:"pointer", fontFamily:"inherit", fontSize:"14px" }}>-</button>
-      <span style={{ fontSize:"13px", color:"#e2e8f0", minWidth:"20px", textAlign:"center" }}>{val}</span>
-      <button onClick={() => onChange(Math.min(max, val+1))} style={{ width:"24px", height:"24px",
-        borderRadius:"4px", border:"1px solid rgba(255,255,255,0.1)", background:"rgba(255,255,255,0.05)",
-        color:"#94a3b8", cursor:"pointer", fontFamily:"inherit", fontSize:"14px" }}>+</button>
-    </div>
-  );
-
-  return (
-    <div style={{ flex:1, overflowY:"auto", padding:"16px 20px" }}>
-      <div style={{ fontSize:"11px", color:"#4b5563", letterSpacing:"0.08em", marginBottom:"14px" }}>
-        MANUAL LEAGUE SETUP
-      </div>
-
-      <Card style={{ marginBottom:"12px" }}>
-        <div style={{ marginBottom:"8px" }}>
-          <div style={{ fontSize:"10px", color:"#4b5563", marginBottom:"4px" }}>LEAGUE NAME</div>
-          <input value={s.name} onChange={e => set({ name: e.target.value })}
-            style={{ width:"100%", padding:"8px 10px",
-              background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.1)",
-              borderRadius:"6px", color:"#e2e8f0", fontSize:"13px",
-              fontFamily:"inherit", outline:"none", boxSizing:"border-box" }} />
-        </div>
-        <div>
-          <div style={{ fontSize:"10px", color:"#4b5563", marginBottom:"4px" }}>PLATFORM</div>
-          <div style={{ display:"flex", gap:"5px", flexWrap:"wrap" }}>
-            {["ESPN","Yahoo","NFL","Fantrax","MFL","Other"].map(p => (
-              <button key={p} onClick={() => set({ platform: p })} style={{
-                padding:"4px 10px", borderRadius:"5px",
-                border: s.platform===p ? "1px solid #8b5cf6" : "1px solid rgba(255,255,255,0.08)",
-                background: s.platform===p ? "rgba(139,92,246,0.2)" : "transparent",
-                color: s.platform===p ? "#c4b5fd" : "#4b5563",
-                fontSize:"10px", cursor:"pointer", fontFamily:"inherit"
-              }}>{p}</button>
-            ))}
-          </div>
-        </div>
-      </Card>
-
-      <Card style={{ marginBottom:"12px" }}>
-        <SectionHeader label="LEAGUE SETTINGS" color="#4b5563" />
-        <Row label="Teams">
-          <Num val={s.leagueSize} onChange={n => set({ leagueSize: n })} min={4} max={32} />
-        </Row>
-        <Row label="Playoff Teams">
-          <Num val={s.playoffTeams} onChange={n => set({ playoffTeams: n })} min={2} max={16} />
-        </Row>
-        <Row label="Taxi Slots">
-          <Num val={s.taxiSlots} onChange={n => set({ taxiSlots: n })} min={0} max={10} />
-        </Row>
-        <Row label="IR Slots">
-          <Num val={s.irSlots} onChange={n => set({ irSlots: n })} min={0} max={10} />
-        </Row>
-      </Card>
-
-      <Card style={{ marginBottom:"16px" }}>
-        <SectionHeader label="SCORING FORMAT" color="#4b5563" />
-        <Row label="Superflex (2-QB)">
-          <Tog on={s.superflex} toggle={() => set({ superflex: !s.superflex })} />
-        </Row>
-        <Row label="TE Premium">
-          <Tog on={s.tePremium} toggle={() => set({ tePremium: !s.tePremium })} />
-        </Row>
-        <Row label="IDP Scoring">
-          <Tog on={s.idpEnabled} toggle={() => set({ idpEnabled: !s.idpEnabled })} />
-        </Row>
-      </Card>
-
-      <button onClick={() => onLoad(s)} style={{
-        width:"100%", padding:"12px",
-        background:"linear-gradient(135deg,#8b5cf6,#6366f1)",
-        border:"none", borderRadius:"8px", color:"#fff",
-        fontSize:"13px", cursor:"pointer", fontFamily:"inherit",
-        fontWeight:"600", letterSpacing:"0.04em"
-      }}>Continue with Manual Setup →</button>
-    </div>
-  );
-}
-
-// ── League Entry Screen ────────────────────────────────────────────────────────
-
-function LeagueEntryScreen({
-  onSleeperLoad,
-  onManualLoad,
-}: {
-  onSleeperLoad: (id: string, data: SleeperLeague) => void;
-  onManualLoad:  (settings: ManualLeagueSettings) => void;
-}) {
-  const [input, setInput]   = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr]       = useState("");
-  const [mode, setMode]     = useState<"sleeper"|"manual">("sleeper");
-  const [recentLeagues, setRecentLeagues] = useState<{id:string;name:string;platform:string}[]>(() => {
-    try { return JSON.parse(localStorage.getItem("recent_leagues") || "[]"); } catch { return []; }
-  });
-
-  const trySleeperLoad = async (id: string) => {
-    const leagueId = id.trim().replace(/\s/g,"");
-    if (!leagueId) { setErr("Please enter a league ID"); return; }
-    setLoading(true); setErr("");
-    try {
-      const league = await fetchLeague(leagueId);
-      if (!league?.league_id) throw new Error("League not found");
-      const updated = [{ id: leagueId, name: league.name, platform:"Sleeper" },
-        ...recentLeagues.filter(l => l.id !== leagueId)].slice(0, 5);
-      try { localStorage.setItem("recent_leagues", JSON.stringify(updated)); } catch {}
-      setRecentLeagues(updated);
-      onSleeperLoad(leagueId, league);
-    } catch {
-      setErr("Couldn't find that league. Check the ID and try again.");
-    }
-    setLoading(false);
-  };
-
-  return (
-    <div style={{ minHeight:"100vh", background:"#08080f", display:"flex",
-      flexDirection:"column", fontFamily:"'DM Mono','Courier New',monospace" }}>
-
-      {/* Header */}
-      <div style={{ background:"linear-gradient(135deg,#0f0f1a,#150a2a)",
-        borderBottom:"1px solid rgba(139,92,246,0.25)", padding:"24px 20px 20px" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:"10px", marginBottom:"8px" }}>
-          <div style={{ width:"36px", height:"36px", borderRadius:"9px",
-            background:"linear-gradient(135deg,#8b5cf6,#3b82f6)",
-            display:"flex", alignItems:"center", justifyContent:"center", fontSize:"18px" }}>👑</div>
-          <div>
-            <div style={{ fontSize:"18px", fontWeight:"700", color:"#fff", letterSpacing:"0.05em" }}>Dynasty Command</div>
-            <div style={{ fontSize:"10px", color:"#4b5563", letterSpacing:"0.1em" }}>THE FANTASY FOOTBALL COMMAND CENTER</div>
-          </div>
-        </div>
-        <div style={{ fontSize:"12px", color:"#6b7280", lineHeight:"1.6", marginTop:"8px" }}>
-          Connect any dynasty league — Sleeper import or manual setup for any platform.
-        </div>
-      </div>
-
-      {/* Mode tabs */}
-      <div style={{ display:"flex", borderBottom:"1px solid rgba(255,255,255,0.07)", background:"#0a0a14" }}>
-        {([["sleeper","💤 Sleeper Import"],["manual","✏️ Manual Setup"]] as const).map(([m, label]) => (
-          <button key={m} onClick={() => setMode(m)} style={{
-            flex:1, padding:"12px 8px",
-            background: mode===m ? "rgba(139,92,246,0.08)" : "transparent",
-            border:"none", borderBottom: mode===m ? "2px solid #8b5cf6" : "2px solid transparent",
-            color: mode===m ? "#c4b5fd" : "#4b5563",
-            fontSize:"11px", cursor:"pointer", fontFamily:"inherit", letterSpacing:"0.06em"
-          }}>{label}</button>
-        ))}
-      </div>
-
-      {mode === "manual" ? (
-        <ManualSetupScreen onLoad={onManualLoad} />
-      ) : (
-        <div style={{ flex:1, overflowY:"auto", padding:"20px" }}>
-          <Card style={{ marginBottom:"16px", border:"1px solid rgba(139,92,246,0.25)" }}>
-            <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"12px" }}>
-              <div style={{ width:"28px", height:"28px", borderRadius:"6px",
-                background:"rgba(139,92,246,0.15)", display:"flex",
-                alignItems:"center", justifyContent:"center", fontSize:"14px" }}>💤</div>
-              <div>
-                <div style={{ fontSize:"13px", color:"#fff", fontWeight:"600" }}>Sleeper</div>
-                <div style={{ fontSize:"10px", color:"#4b5563" }}>Paste your league ID below</div>
-              </div>
-            </div>
-            <input value={input} onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && trySleeperLoad(input)}
-              placeholder="e.g. 1313709679045541888"
-              style={{ width:"100%", padding:"10px 12px",
-                background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.12)",
-                borderRadius:"8px", color:"#e2e8f0", fontSize:"14px",
-                fontFamily:"inherit", boxSizing:"border-box", outline:"none", marginBottom:"8px" }} />
-            <div style={{ fontSize:"10px", color:"#4b5563", marginBottom:"12px", lineHeight:"1.6" }}>
-              📍 Find your league ID: Sleeper app → Your league → Settings → scroll to bottom
-            </div>
-            {err && <div style={{ fontSize:"11px", color:"#ef4444", marginBottom:"10px",
-              padding:"8px 10px", background:"rgba(239,68,68,0.08)",
-              borderRadius:"6px", border:"1px solid rgba(239,68,68,0.2)" }}>{err}</div>}
-            <button onClick={() => trySleeperLoad(input)} disabled={loading} style={{
-              width:"100%", padding:"12px",
-              background: loading ? "rgba(139,92,246,0.1)" : "linear-gradient(135deg,#8b5cf6,#6366f1)",
-              border:"none", borderRadius:"8px", color: loading ? "#6b7280" : "#fff",
-              fontSize:"13px", cursor: loading ? "default" : "pointer",
-              fontFamily:"inherit", fontWeight:"600", letterSpacing:"0.04em"
-            }}>{loading ? "Connecting to Sleeper..." : "Connect League →"}</button>
-          </Card>
-
-          {recentLeagues.length > 0 && (
-            <div style={{ marginBottom:"16px" }}>
-              <SectionHeader label="RECENT LEAGUES" />
-              {recentLeagues.map(l => (
-                <div key={l.id} onClick={() => trySleeperLoad(l.id)} style={{
-                  padding:"10px 12px", borderRadius:"8px", cursor:"pointer",
-                  background:"rgba(255,255,255,0.02)", border:"1px solid rgba(255,255,255,0.06)",
-                  marginBottom:"4px", display:"flex", justifyContent:"space-between", alignItems:"center"
-                }}>
-                  <div>
-                    <div style={{ fontSize:"12px", color:"#e2e8f0" }}>{l.name}</div>
-                    <div style={{ fontSize:"10px", color:"#4b5563" }}>{l.platform} · {l.id}</div>
-                  </div>
-                  <span style={{ color:"#8b5cf6", fontSize:"16px" }}>→</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Card>
-            <SectionHeader label="MORE PLATFORMS COMING SOON" color="#4b5563" />
-            {[
-              { name:"ESPN Fantasy",  icon:"🏈", status:"Q2 2026" },
-              { name:"Yahoo Fantasy", icon:"🟣", status:"Q2 2026" },
-              { name:"NFL.com",       icon:"🏟️", status:"Q3 2026" },
-              { name:"CBS Sports",    icon:"📺", status:"Q3 2026" },
-              { name:"Fantrax",       icon:"⚡", status:"Q4 2026" },
-              { name:"MFL",           icon:"🔢", status:"Q4 2026" },
-            ].map(p => (
-              <div key={p.name} style={{ display:"flex", justifyContent:"space-between",
-                alignItems:"center", padding:"7px 0", borderBottom:"1px solid rgba(255,255,255,0.04)" }}>
-                <div style={{ display:"flex", alignItems:"center", gap:"8px" }}>
-                  <span>{p.icon}</span>
-                  <span style={{ fontSize:"12px", color:"#6b7280" }}>{p.name}</span>
-                </div>
-                <span style={{ fontSize:"10px", color:"#374151", padding:"2px 6px",
-                  background:"rgba(255,255,255,0.04)", borderRadius:"4px" }}>{p.status}</span>
-              </div>
-            ))}
-          </Card>
-          <div style={{ textAlign:"center", marginTop:"20px", fontSize:"10px", color:"#1f2937" }}>
-            Dynasty Command v{APP_VERSION} · Built for serious managers
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── League App ─────────────────────────────────────────────────────────────────
 
@@ -548,195 +287,39 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
     );
   }
 
-  // ── ROSTER TAB ─────────────────────────────────────────────────────────────
-  const RosterTab = () => {
-    const roster = rosters.find(r => r.roster_id === selectedTeam);
-    if (!roster) return <div style={{ padding:"20px", color:"#4b5563", textAlign:"center" }}>Select a team above.</div>;
-    const user       = users.find(u => u.user_id === roster.owner_id);
-    const teamName   = sleeperTeamName(roster, users);
-    const starterIds = (roster.starters||[]).filter(id => id && id !== "0");
-    const taxiIds    = roster.taxi ?? [];
-    const irIds      = roster.reserve ?? [];
-    const benchIds   = (roster.players||[]).filter(id =>
-      !starterIds.includes(id) && !taxiIds.includes(id) && !irIds.includes(id)
-    );
-    const wins = roster.settings?.wins  ?? 0;
-    const losses = roster.settings?.losses ?? 0;
-    const pts  = ((roster.settings?.fpts??0)+(roster.settings?.fpts_decimal??0)/100).toFixed(1);
+  // ── ROSTER TAB (extracted, wired with props) ─────────────────────────────────────
+  const RosterTabWrapped = () => (
+    <RosterTab
+      rosters={rosters}
+      users={users}
+      selectedTeam={selectedTeam}
+      myRosterId={myRosterId}
+      consensus={consensus}
+      playersLoading={playersLoading}
+      setSelectedTeam={setSelectedTeam}
+      handleSetMyRosterId={handleSetMyRosterId}
+      getPlayer={getPlayer}
+      getPos={getPos}
+      getPlayerName={getPlayerName}
+      getPlayerValue={getPlayerValue}
+    />
+  );
 
-    const Row = ({ id, highlight=false }: { id:string; highlight?:boolean }) => {
-      const p   = getPlayer(id);
-      const pos = getPos(id);
-      const { value, fallback } = getPlayerValue(id);
-      return (
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
-          padding:"8px 10px", borderRadius:"7px", marginBottom:"3px",
-          background: highlight?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.015)",
-          border:`1px solid ${highlight?"rgba(255,255,255,0.07)":"rgba(255,255,255,0.025)"}`,
-          gap:"8px" }}>
-          <div style={{ display:"flex", alignItems:"center", gap:"8px", minWidth:0 }}>
-            <PosTag pos={pos} small />
-            <div style={{ minWidth:0 }}>
-              <div style={{ fontSize:"13px", color:highlight?"#f1f5f9":"#94a3b8",
-                overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                {getPlayerName(id)}<InjuryBadge status={p?.injury_status} />
-              </div>
-              <div style={{ fontSize:"10px", color:"#4b5563" }}>
-                {p?.team||"FA"}{p?.age ? ` · Age ${p.age}` : ""}
-              </div>
-            </div>
-          </div>
-          <div style={{ fontSize:"11px", color:"#4b5563", flexShrink:0, display:"flex", alignItems:"center" }}>
-            {playersLoading ? "…" : value.toLocaleString()}
-            <FallbackTag show={!playersLoading && fallback} />
-          </div>
-        </div>
-      );
-    };
-
-    return (
-      <div style={{ flex:1, overflowY:"auto" }}>
-        <div style={{ padding:"8px 10px", borderBottom:"1px solid rgba(255,255,255,0.05)",
-          display:"flex", gap:"5px", overflowX:"auto", flexShrink:0 }}>
-          {rosters.map(r => {
-            const u = users.find(u => u.user_id === r.owner_id);
-            const nm = u?.metadata?.team_name || u?.display_name || `T${r.roster_id}`;
-            const active = r.roster_id === selectedTeam;
-            const isMe   = r.roster_id === myRosterId;
-            return (
-              <button key={r.roster_id} onClick={() => setSelectedTeam(r.roster_id)} style={{
-                padding:"5px 10px", borderRadius:"6px", whiteSpace:"nowrap",
-                border: active?"1px solid #8b5cf6":"1px solid rgba(255,255,255,0.07)",
-                background: active?"rgba(139,92,246,0.2)":"rgba(255,255,255,0.02)",
-                color: active?"#c4b5fd":isMe?"#f59e0b":"#6b7280",
-                fontSize:"10px", cursor:"pointer", fontFamily:"inherit"
-              }}>{isMe?"👑 ":""}{nm.length>13?nm.slice(0,13)+"…":nm}</button>
-            );
-          })}
-        </div>
-        {consensus && <ProviderBanner statuses={consensus.providerStatus} />}
-        <div style={{ padding:"12px" }}>
-          <Card style={{ marginBottom:"12px", background:"linear-gradient(135deg,rgba(139,92,246,0.08),rgba(59,130,246,0.04))", border:"1px solid rgba(139,92,246,0.2)" }}>
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
-              <div>
-                <div style={{ fontSize:"16px", fontWeight:"700", color:"#fff" }}>{teamName}</div>
-                <div style={{ fontSize:"11px", color:"#6b7280", marginTop:"2px" }}>{user?.display_name} · Sleeper</div>
-              </div>
-              <div style={{ textAlign:"right" }}>
-                <div style={{ fontSize:"20px", fontWeight:"800", color:"#22c55e" }}>{wins}-{losses}</div>
-                <div style={{ fontSize:"10px", color:"#4b5563" }}>{pts} pts</div>
-              </div>
-            </div>
-            {/* Set as my team button */}
-            {myRosterId !== roster.roster_id && (
-              <button
-                onClick={() => handleSetMyRosterId(roster.roster_id)}
-                style={{
-                  marginTop: "10px",
-                  padding: "6px 10px",
-                  borderRadius: "6px",
-                  background: "rgba(245,158,11,0.1)",
-                  border: "1px solid rgba(245,158,11,0.3)",
-                  color: "#f59e0b",
-                  fontSize: "10px",
-                  cursor: "pointer",
-                  fontFamily: "inherit",
-                  fontWeight: "600",
-                  letterSpacing: "0.04em",
-                }}
-              >
-                👑 Set as my team
-              </button>
-            )}
-          </Card>
-          {starterIds.length>0 && <>
-            <SectionHeader label="⚡ STARTERS" count={starterIds.length} color="#8b5cf6" />
-            {starterIds.map(id => <Row key={id} id={id} highlight />)}
-          </>}
-          {benchIds.length>0 && <div style={{ marginTop:"12px" }}>
-            <SectionHeader label="📋 BENCH" count={benchIds.length} />
-            {benchIds.map(id => <Row key={id} id={id} />)}
-          </div>}
-          {taxiIds.length>0 && <div style={{ marginTop:"12px" }}>
-            <SectionHeader label="🚕 TAXI SQUAD" count={`${taxiIds.length}/5`} color="#f59e0b" />
-            {taxiIds.map(id => <Row key={id} id={id} />)}
-          </div>}
-          {irIds.length>0 && <div style={{ marginTop:"12px" }}>
-            <SectionHeader label="🏥 INJURED RESERVE" count={irIds.length} color="#ef4444" />
-            {irIds.map(id => <Row key={id} id={id} />)}
-          </div>}
-        </div>
-      </div>
-    );
-  };
-
-  // ── STANDINGS TAB ──────────────────────────────────────────────────────────
-  const StandingsTab = () => {
-    const sorted = [...rosters].sort((a,b) => {
-      const aw=a.settings?.wins??0, bw=b.settings?.wins??0;
-      if(bw!==aw) return bw-aw;
-      return ((b.settings?.fpts??0)+(b.settings?.fpts_decimal??0)/100)-((a.settings?.fpts??0)+(a.settings?.fpts_decimal??0)/100);
-    });
-    const playoffSpots = initialLeague?.settings?.playoff_teams ?? manualSettings?.playoffTeams ?? 6;
-    const medals = ["🥇","🥈","🥉"];
-    return (
-      <div style={{ flex:1, overflowY:"auto", padding:"12px" }}>
-        <div style={{ fontSize:"10px", color:"#4b5563", letterSpacing:"0.08em", marginBottom:"10px" }}>
-          {leagueName} · {leagueSeason} · Top {playoffSpots} make playoffs
-        </div>
-        {sorted.map((roster, idx) => {
-          const teamName=sleeperTeamName(roster,users), user=users.find(u=>u.user_id===roster.owner_id);
-          const wins=roster.settings?.wins??0, losses=roster.settings?.losses??0;
-          const pts=((roster.settings?.fpts??0)+(roster.settings?.fpts_decimal??0)/100).toFixed(1);
-          const isMe=roster.roster_id===myRosterId, playoff=idx<playoffSpots;
-          return (
-            <div key={roster.roster_id} onClick={()=>{setSelectedTeam(roster.roster_id);setTab("roster");}}
-              style={{ padding:"11px 13px", borderRadius:"10px", cursor:"pointer",
-                background:isMe?"rgba(139,92,246,0.1)":"rgba(255,255,255,0.02)",
-                border:isMe?"1px solid rgba(139,92,246,0.3)":`1px solid ${playoff?"rgba(34,197,94,0.08)":"rgba(255,255,255,0.04)"}`,
-                marginBottom:"5px", display:"flex", alignItems:"center", gap:"10px" }}>
-              <div style={{ width:"26px",height:"26px",borderRadius:"50%",flexShrink:0,
-                background:idx<3?"rgba(255,215,0,0.1)":"rgba(255,255,255,0.04)",
-                display:"flex",alignItems:"center",justifyContent:"center",
-                fontSize:idx<3?"14px":"11px",color:"#4b5563",fontWeight:"700" }}>
-                {idx<3?medals[idx]:idx+1}
-              </div>
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:"13px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",
-                  color:isMe?"#c4b5fd":"#e2e8f0",fontWeight:isMe?"700":"400" }}>{isMe?"👑 ":""}{teamName}</div>
-                <div style={{ fontSize:"10px", color:"#4b5563" }}>{user?.display_name}</div>
-              </div>
-              <div style={{ textAlign:"right", flexShrink:0 }}>
-                <div style={{ fontSize:"14px",fontWeight:"700",color:playoff?"#22c55e":"#6b7280" }}>{wins}-{losses}</div>
-                <div style={{ fontSize:"10px", color:"#4b5563" }}>{pts} pts</div>
-              </div>
-              {playoff && <div style={{ fontSize:"9px",padding:"2px 5px",borderRadius:"3px",
-                background:"rgba(34,197,94,0.1)",color:"#22c55e",letterSpacing:"0.05em",flexShrink:0 }}>PO</div>}
-            </div>
-          );
-        })}
-        <Card style={{ marginTop:"14px" }}>
-          <SectionHeader label="LEAGUE SETTINGS" color="#4b5563" />
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"6px" }}>
-            {[
-              ["Format", initialLeague?.settings?.type===2?"Dynasty":initialLeague?.settings?.type===1?"Keeper":"Redraft"],
-              ["Teams", rosters.length],
-              ["Playoff Teams", playoffSpots],
-              ["Season", leagueSeason],
-              ["Superflex", formatCtx.superflex?"Yes":"No"],
-              ["TE Premium", formatCtx.tePremium?"Yes":"No"],
-            ].map(([k,v]) => (
-              <div key={String(k)} style={{ padding:"7px 9px",background:"rgba(255,255,255,0.02)",
-                borderRadius:"6px",border:"1px solid rgba(255,255,255,0.04)" }}>
-                <div style={{ fontSize:"9px",color:"#4b5563",letterSpacing:"0.06em" }}>{k}</div>
-                <div style={{ fontSize:"12px",color:"#e2e8f0",marginTop:"2px",fontWeight:"600" }}>{v}</div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-    );
-  };
+  // ── STANDINGS TAB (extracted, wired with props) ──────────────────────────────────
+  const StandingsTabWrapped = () => (
+    <StandingsTab
+      rosters={rosters}
+      users={users}
+      initialLeague={initialLeague}
+      manualSettings={manualSettings}
+      leagueName={leagueName}
+      leagueSeason={leagueSeason}
+      myRosterId={myRosterId}
+      formatCtx={formatCtx}
+      setSelectedTeam={setSelectedTeam}
+      setTab={setTab}
+    />
+  );
 
   // ── MATCHUPS TAB ───────────────────────────────────────────────────────────
   const MatchupsTab = () => {
@@ -1283,8 +866,8 @@ function LeagueApp({ leagueId, initialLeague, manualSettings, onDisconnect }: Le
 
       {/* Content */}
       <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
-        {tab==="roster"    && <RosterTab />}
-        {tab==="standings" && <StandingsTab />}
+        {tab==="roster"    && <RosterTabWrapped />}
+        {tab==="standings" && <StandingsTabWrapped />}
         {tab==="trade"     && <TradeCalcTab />}
         {tab==="fa"        && <FreeAgencyTab />}
         {tab==="news"      && <NewsTab />}
